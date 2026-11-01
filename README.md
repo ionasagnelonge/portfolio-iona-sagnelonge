@@ -2,6 +2,39 @@
 
 Site statique (Vite), déployé automatiquement sur GitHub Pages à chaque push sur `main`.
 
+## Installation sur Mac (une seule fois)
+
+1. **Outils Apple** (git et Python) : ouvrir l’app Terminal, taper `xcode-select --install`,
+   valider la fenêtre qui s’ouvre et attendre la fin de l’installation.
+2. **Node.js** : télécharger la version « LTS » sur https://nodejs.org et lancer l’installeur.
+3. **Pillow** (optimisation des images) : dans le Terminal, `pip3 install --user pillow`.
+4. **Se présenter à git** (nom et e-mail des publications) :
+
+   ```sh
+   git config --global user.name "Iona Sagnelonge"
+   git config --global user.email "adresse-du-compte-github@exemple.fr"
+   ```
+
+5. **Clé SSH pour GitHub** (permet de publier sans mot de passe) :
+
+   ```sh
+   ssh-keygen -t ed25519 -C "adresse-du-compte-github@exemple.fr"   # Entrée 3 fois
+   pbcopy < ~/.ssh/id_ed25519.pub                                   # copie la clé
+   ```
+
+   Sur github.com : photo de profil → Settings → SSH and GPG keys → New SSH key, coller, enregistrer.
+   Puis vérifier avec `ssh -T git@github.com` (répondre `yes`) : le message doit dire « Hi ionasagnelonge! ».
+6. **Télécharger le projet** (environ 1 Go, quelques minutes) :
+
+   ```sh
+   cd ~/Documents
+   git clone git@github.com:ionasagnelonge/portfolio-iona-sagnelonge.git
+   ```
+
+Ensuite, à chaque fois : double-cliquer sur **`Ouvrir le CMS.command`** dans le dossier
+`Documents/portfolio-iona-sagnelonge`. Il récupère les dernières modifications, installe ce qui
+manque et ouvre l’interface dans le navigateur. Fermer la fenêtre du Terminal pour l’arrêter.
+
 ## Éditer les projets depuis l’interface
 
 ```sh

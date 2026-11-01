@@ -1,0 +1,2 @@
+# Les scripts macOS doivent garder des fins de ligne Unix.
+*.command text eol=lf
