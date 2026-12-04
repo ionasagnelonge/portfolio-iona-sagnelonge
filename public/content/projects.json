@@ -12,7 +12,7 @@
     "email": "ionasagnelonge@hotmail.fr",
     "phone": "06 20 16 40 30",
     "linkedin": "",
-    "instagram": "",
+    "instagram": "ionasticot",
     "cv": [
       {
         "title": "Formations",
@@ -23,7 +23,10 @@
               "Didactique visuelle avec mention professionnelle + Certificat d’illustration médicale décerné par l’Institut d’Anatomie de l’hôpital Civil de Strasbourg"
             ],
             "place": "HEAR, Strasbourg",
-            "date": "2024-2026"
+            "date": "2024-2026",
+            "text_en": [
+              "Visual didactics with professional distinction + Certificate in medical illustration awarded by the Institute of Anatomy of the Hôpital Civil, Strasbourg"
+            ]
           },
           {
             "title": "DNA Communication",
@@ -31,7 +34,10 @@
               "Didactique visuelle avec les félicitations"
             ],
             "place": "HEAR, Strasbourg",
-            "date": "2023-2024"
+            "date": "2023-2024",
+            "text_en": [
+              "Visual didactics, with the jury’s congratulations"
+            ]
           },
           {
             "title": "DN MADe Graphisme",
@@ -39,7 +45,11 @@
               "Image et création numérique avec les félicitations"
             ],
             "place": "Lycée Ambroise Vollard, La Réunion",
-            "date": "2020-2023"
+            "date": "2020-2023",
+            "title_en": "DN MADe Graphic design",
+            "text_en": [
+              "Image and digital creation, with the jury’s congratulations"
+            ]
           },
           {
             "title": "DEUG droit",
@@ -47,7 +57,11 @@
               "Diplôme d’études générales de droit"
             ],
             "place": "Université Montesquieu, Bordeaux",
-            "date": "2018-2020"
+            "date": "2018-2020",
+            "title_en": "DEUG in law",
+            "text_en": [
+              "General university diploma in law"
+            ]
           },
           {
             "title": "Baccalauréat économique & social",
@@ -55,9 +69,14 @@
               "Spécialité mathématiques, avec mention bien"
             ],
             "place": "Lycée de la Mer, Bassin d’Arcachon",
-            "date": "2018"
+            "date": "2018",
+            "title_en": "Baccalauréat in economics & social sciences",
+            "text_en": [
+              "Mathematics specialisation, with honours"
+            ]
           }
-        ]
+        ],
+        "title_en": "Education"
       },
       {
         "title": "Expériences",
@@ -68,7 +87,10 @@
             "text": [
               "Réalisation d’une installation didactique sur la photographie argentique dans le cadre de l’exposition ZOOM."
             ],
-            "date": "2026"
+            "date": "2026",
+            "text_en": [
+              "Creation of a didactic installation on film photography for the ZOOM exhibition."
+            ]
           },
           {
             "title": "La Physique Autrement",
@@ -79,7 +101,13 @@
               "Un point bleu pâle (la suite) : réalisation d’une série de posters pédagogiques reprenant le sujet du projet éponyme.",
               "Vidéos : réalisation d’illustrations didactiques dans le cadre d’un projet de vidéos."
             ],
-            "date": "2025-2026"
+            "date": "2025-2026",
+            "text_en": [
+              "Freelance & internship",
+              "Un point bleu pâle: creation of a travelling exhibition about the Earth.",
+              "Un point bleu pâle (la suite): creation of a series of educational posters on the same subject.",
+              "Videos: creation of didactic illustrations for a video project."
+            ]
           },
           {
             "title": "Conservatoire d’Espaces Naturels",
@@ -87,7 +115,10 @@
             "text": [
               "Réalisation de la charte graphique et des supports de communication à l’occasion des 50 ans du CEN Alsace."
             ],
-            "date": "2025"
+            "date": "2025",
+            "text_en": [
+              "Creation of the visual identity and communication materials for the 50th anniversary of CEN Alsace."
+            ]
           },
           {
             "title": "Le Vaisseau",
@@ -95,7 +126,11 @@
             "text": [
               "Modélisation 3D d’une ville, et illustration de celle-ci pour l’exposition « La Lune » du Vaisseau et de Cap Sciences Bordeaux."
             ],
-            "date": "Décembre 2024"
+            "date": "Décembre 2024",
+            "text_en": [
+              "3D modelling of a city and its illustration for the exhibition “La Lune” by Le Vaisseau and Cap Sciences Bordeaux."
+            ],
+            "date_en": "December 2024"
           },
           {
             "title": "Le Pougniq Festival",
@@ -103,7 +138,10 @@
             "text": [
               "Réalisation des affiches, des flyers ainsi que du logo du festival."
             ],
-            "date": "2022, 2023, 2024 & 2025"
+            "date": "2022, 2023, 2024 & 2025",
+            "text_en": [
+              "Design of the festival’s posters, flyers and logo."
+            ]
           },
           {
             "title": "Betterpress Lab",
@@ -112,15 +150,28 @@
               "Stage",
               "Impression d’art à l’aide de presses typographiques, et restauration de caractères en plomb."
             ],
-            "date": "Avril à juillet 2022"
+            "date": "Avril à juillet 2022",
+            "place_en": "Rome, Italy",
+            "text_en": [
+              "Internship",
+              "Art printing with letterpress machines, and restoration of lead type."
+            ],
+            "date_en": "April to July 2022"
           }
-        ]
+        ],
+        "title_en": "Experience"
       },
       {
         "title": "Clients et collaborations",
         "items": [
           {
-            "title": "La Physique Autrement"
+            "title": "La Physique Autrement",
+            "text_en": [
+              "Freelance & internship",
+              "Un point bleu pâle: creation of a travelling exhibition about the Earth.",
+              "Un point bleu pâle (la suite): creation of a series of educational posters on the same subject.",
+              "Videos: creation of didactic illustrations for a video project."
+            ]
           },
           {
             "title": "Conservatoire d’Espaces Naturels Alsace"
@@ -129,101 +180,166 @@
             "title": "OFB"
           },
           {
-            "title": "Le Vaisseau"
+            "title": "Le Vaisseau",
+            "text_en": [
+              "3D modelling of a city and its illustration for the exhibition “La Lune” by Le Vaisseau and Cap Sciences Bordeaux."
+            ],
+            "date_en": "December 2024"
           },
           {
             "title": "Le Parc naturel marin du Bassin d’Arcachon"
           },
           {
-            "title": "Le Pougniq Festival"
+            "title": "Le Pougniq Festival",
+            "text_en": [
+              "Design of the festival’s posters, flyers and logo."
+            ]
           }
-        ]
+        ],
+        "title_en": "Clients and collaborations"
       }
     ],
     "skills": [
       {
         "title": "Graphisme",
+        "title_en": "Graphic design",
         "glyph": "cerise",
         "items": [
-          "Identité visuelle et charte graphique",
-          "Affiches, flyers et supports de communication",
-          "Édition",
-          "Impression typographique"
+          "Identité visuelle",
+          "Affiche",
+          "Flyer",
+          "Supports de communication",
+          "Objets éditoriaux",
+          "Datavisualisation",
+          "Signalétique"
+        ],
+        "items_en": [
+          "Visual identity",
+          "Posters",
+          "Flyers",
+          "Communication materials",
+          "Editorial objects",
+          "Data visualisation",
+          "Signage"
         ]
       },
       {
         "title": "Illustration",
+        "title_en": "Illustration",
         "glyph": "poire",
         "items": [
           "Illustration scientifique et médicale",
-          "Modélisation 3D et illustration",
-          "Animation",
-          "Prise de vue argentique"
+          "Illustration jeunesse",
+          "Images didactiques",
+          "Animation…"
+        ],
+        "items_en": [
+          "Scientific and medical illustration",
+          "Children’s illustration",
+          "Didactic images",
+          "Animation…"
         ]
       },
       {
         "title": "Didactique visuelle",
+        "title_en": "Visual didactics",
         "glyph": "fraise",
         "items": [
-          "Médiation scientifique et dispositifs didactiques",
-          "Scénographie et installation",
-          "Livre pop-up et jeux en papier",
-          "Papier fait main et sculpture de papier",
-          "Contre-cartographie et cartes en volume"
+          "Dispositifs muséaux",
+          "Objets de médiation",
+          "Installations didactiques",
+          "Livres à systèmes",
+          "Cartographie",
+          "Kit d’apprentissage",
+          "Vidéos",
+          "Ateliers"
+        ],
+        "items_en": [
+          "Museum displays",
+          "Mediation objects",
+          "Didactic installations",
+          "Movable books",
+          "Cartography",
+          "Learning kits",
+          "Videos",
+          "Workshops"
         ]
       }
     ],
     "credits": [
       {
         "label": "Typographies",
-        "text": "Feroniapi, Peter Wiegel & Julienne Richard"
+        "text": "Feroniapi, Peter Wiegel & Julienne Richard",
+        "label_en": "Typefaces"
       },
       {
         "label": "Photographies",
-        "text": "« Le lien à l’eau » © Bartosch Salmanski"
+        "text": "« Le lien à l’eau » © Bartosch Salmanski",
+        "label_en": "Photographs",
+        "text_en": "“Le lien à l’eau” © Bartosch Salmanski"
       }
+    ],
+    "edito_en": [
+      "Iona Sagnelonge is a graphic designer and illustrator. She creates images, objects and mediation devices that make living things, the sciences and territories tangible.",
+      "Between handmade paper, volume maps, pop-up books and posters, her work seeks to pass things on: to handle, observe and feel, in order to understand better."
+    ],
+    "legal": [
+      "Ce site web a été développé par Enzo Sagnelonge",
+      "Aucune des images présentées sur ce site ne peut être reproduite sans autorisation préalable de leur auteur. Copyright © Iona Sagnelonge"
+    ],
+    "legal_en": [
+      "This website was developed by Enzo Sagnelonge",
+      "None of the images on this website may be reproduced without the prior permission of their author. Copyright © Iona Sagnelonge"
     ]
   },
   "categories": {
     "illustration": {
       "label": "Illustration",
       "glyph": "feuilleradis",
-      "color": "#00cdec"
+      "color": "#00cdec",
+      "label_en": "Illustration"
     },
     "affiche": {
       "label": "Affiche",
       "glyph": "myrtilles",
-      "color": "#9756dc"
+      "color": "#9756dc",
+      "label_en": "Poster"
     },
     "cartographie": {
       "label": "Cartographie",
       "glyph": "pasteque",
-      "color": "#2a2aff"
+      "color": "#2a2aff",
+      "label_en": "Cartography"
     },
     "volume": {
       "label": "Volume",
       "glyph": "fraise",
-      "color": "#e7a5e5"
+      "color": "#e7a5e5",
+      "label_en": "Volume"
     },
     "edition": {
       "label": "Édition",
       "glyph": "petitspois",
-      "color": "#2bd94f"
+      "color": "#2bd94f",
+      "label_en": "Publishing"
     },
     "photographie": {
       "label": "Photographie",
       "glyph": "pommeverreuse",
-      "color": "#ff3b2f"
+      "color": "#ff3b2f",
+      "label_en": "Photography"
     },
     "didactique": {
       "label": "Didactique",
       "glyph": "poire",
-      "color": "#f0d61d"
+      "color": "#f0d61d",
+      "label_en": "Didactics"
     },
     "animation": {
       "label": "Animation",
       "glyph": "peche",
-      "color": "#ff9a5c"
+      "color": "#ff9a5c",
+      "label_en": "Animation"
     }
   },
   "projects": [

@@ -4,10 +4,14 @@
 const STICKER_FOLDER = "stickers";
 const PREFIXES = ["pour le", "pour la", "pour l’", "pour", "avec le", "avec la", "avec", "en collaboration avec"];
 
+const EN_FIELDS = ["title_en", "summary_en", "body_en", "credits_en"];
+const CARD_RATIO = 3 / 2; // format des miniatures de la grille des projets
+
 const state = {
   content: null,
   images: {},
   current: 0,
+  view: "project", // "project" : un projet ; "site" : introduction et contact
   dirty: false,
   edited: new WeakSet(), // projets modifiés depuis le dernier enregistrement
   fresh: new WeakSet(), // projets jamais enregistrés : leur identifiant suit le titre
@@ -111,12 +115,72 @@ function metaLine(project) {
   return [partner, project.year].filter(Boolean).join(", ");
 }
 
+/* Vidéos YouTube : rangées parmi les images sous la forme « youtube:<id> ». */
+
+function youtubeId(entry) {
+  return /^youtube:([\w-]{6,})$/.exec(String(entry))?.[1] ?? null;
+}
+
+// Identifiant d'une vidéo à partir d'un lien (watch, youtu.be, shorts, embed) ou de l'identifiant seul.
+function parseYoutube(value) {
+  const text = value.trim();
+  if (/^[\w-]{11}$/.test(text)) return text;
+  try {
+    const url = new URL(text.includes("://") ? text : `https://${text}`);
+    const host = url.hostname.replace(/^(www|m|music)\./, "");
+    if (host === "youtu.be") return url.pathname.slice(1).split("/")[0] || null;
+    if (host === "youtube.com" || host === "youtube-nocookie.com") {
+      if (url.searchParams.get("v")) return url.searchParams.get("v");
+      const match = /^\/(?:embed|shorts|live|v)\/([\w-]+)/.exec(url.pathname);
+      return match?.[1] ?? null;
+    }
+  } catch {
+    // Pas un lien.
+  }
+  return null;
+}
+
+// Couverture affichée : la couverture choisie si c'est une image du projet, sinon la première image.
+function coverOf(project) {
+  const images = project.images.filter((name) => !youtubeId(name));
+  return images.includes(project.cover) ? project.cover : (images[0] ?? "");
+}
+
+// Rotation demandée (degrés, sens horaire) et rotation déjà appliquée par l'optimisation.
+const rotationOf = (project, name) => project.rotations?.[name] ?? 0;
+function appliedRotation(project, name) {
+  if (state.previews.has(imageKey(project.folder, name))) return 0;
+  return state.images[imageKey(project.slug, name)]?.rotate ?? 0;
+}
+const pendingRotation = (project, name) => (rotationOf(project, name) - appliedRotation(project, name) + 360) % 360;
+
 // Nettoie un projet avant écriture : couverture valide, champs vides retirés.
 function tidy(project) {
-  if (!project.images.includes(project.cover)) project.cover = project.images[0] ?? "";
-  if (project.partner && !project.partner.name && !project.partner.prefix) delete project.partner;
+  project.cover = coverOf(project);
+  if (project.coverCrop && project.coverCrop.file !== project.cover) delete project.coverCrop;
+  if (project.partner) {
+    if (project.partner.name_en !== undefined && !project.partner.name_en.trim()) delete project.partner.name_en;
+    if (!project.partner.name && !project.partner.prefix && !project.partner.name_en) delete project.partner;
+  }
   if (project.credits !== undefined && !project.credits.trim()) delete project.credits;
+  EN_FIELDS.forEach((key) => {
+    if (project[key] !== undefined && !project[key].trim()) delete project[key];
+  });
+  if (project.rotations) {
+    Object.keys(project.rotations).forEach((name) => {
+      if (!project.images.includes(name) || !project.rotations[name]) delete project.rotations[name];
+    });
+    if (!Object.keys(project.rotations).length) delete project.rotations;
+  }
 }
+
+function tidySite(site) {
+  if (Array.isArray(site.edito_en) && !site.edito_en.length) delete site.edito_en;
+}
+
+// Paragraphes séparés par une ligne vide <-> liste de paragraphes.
+const toParagraphs = (text) => text.split(/\n\s*\n/).map((block) => block.trim()).filter(Boolean);
+const fromParagraphs = (list) => (list ?? []).join("\n\n");
 
 /* ---------- Liste des projets ---------- */
 
@@ -138,10 +202,18 @@ function renderList() {
   listEl.innerHTML = projects
     .map((project, index) => {
       if (!matches(project, query)) return "";
-      const current = index === state.current;
-      const cover = project.images.includes(project.cover) ? project.cover : project.images[0];
+      const current = state.view === "project" && index === state.current;
+      const cover = coverOf(project);
       const thumb = cover ? `background-image: url(&quot;${escapeHtml(previewUrl(project.slug, project.folder, cover))}&quot;)` : "";
-      const sub = [project.year, project.images.length ? `${project.images.length} img.` : "sans image"].filter(Boolean).join(" · ");
+      const videos = project.images.filter(youtubeId).length;
+      const images = project.images.length - videos;
+      const sub = [
+        project.year,
+        images ? `${images} img.` : "sans image",
+        videos ? `${videos} vidéo${videos > 1 ? "s" : ""}` : ""
+      ]
+        .filter(Boolean)
+        .join(" · ");
       return `<li draggable="true" data-index="${index}" class="${current ? "is-current" : ""}">
         <span class="projects__thumb" style="${thumb}"></span>
         <span class="projects__text">
@@ -163,6 +235,7 @@ function renderList() {
     .join("");
   const shown = listEl.children.length;
   $("[data-count]").textContent = query ? `${shown} sur ${projects.length} projets` : `${projects.length} projets`;
+  $("[data-site]").classList.toggle("is-current", state.view === "site");
   updateStatusDirty();
 }
 
@@ -171,6 +244,7 @@ function revealCurrent() {
 }
 
 function moveCurrent(where) {
+  if (state.view !== "project") return;
   const from = state.current;
   const to = { top: 0, up: from - 1, down: from + 1 }[where];
   if (to < 0 || to >= state.content.projects.length || to === from) return;
@@ -188,6 +262,13 @@ listEl.addEventListener("click", (event) => {
   const moveButton = event.target.closest("[data-move]");
   if (moveButton) return moveCurrent(moveButton.dataset.move);
   state.current = Number(item.dataset.index);
+  state.view = "project";
+  renderList();
+  renderEditor();
+});
+
+$("[data-site]").addEventListener("click", () => {
+  state.view = "site";
   renderList();
   renderEditor();
 });
@@ -232,7 +313,50 @@ function sortable(container, selector, onMove) {
 
 /* ---------- Éditeur d'un projet ---------- */
 
+// Textes du site : introduction de l'accueil (français et anglais) et contacts de la page Infos.
+function renderSiteEditor() {
+  const site = state.content.site;
+  editorEl.innerHTML = `
+    <section class="card">
+      <h2>Introduction <code>edito</code></h2>
+      <p class="field__help" style="margin: -0.5rem 0 0.9rem">Le texte qui glisse sur le mur de stickers, sur la page d’accueil.</p>
+      <label class="field">
+        <span class="field__label">Français</span>
+        <textarea class="input" name="site:edito">${escapeHtml(fromParagraphs(site.edito))}</textarea>
+      </label>
+      <label class="field">
+        <span class="field__label">Anglais</span>
+        <textarea class="input" name="site:edito_en" placeholder="${escapeHtml(fromParagraphs(site.edito))}">${escapeHtml(fromParagraphs(site.edito_en))}</textarea>
+        <p class="field__help">Laisser une ligne vide entre deux paragraphes. Sans texte anglais, le français s’affiche.</p>
+      </label>
+    </section>
+
+    <section class="card">
+      <h2>Contact <code>page Infos</code></h2>
+      <label class="field">
+        <span class="field__label">E-mail</span>
+        <input class="input" name="site:email" value="${escapeHtml(site.email)}" />
+      </label>
+      <label class="field">
+        <span class="field__label">Téléphone</span>
+        <input class="input" name="site:phone" value="${escapeHtml(site.phone)}" />
+      </label>
+      <label class="field">
+        <span class="field__label">Instagram</span>
+        <input class="input" name="site:instagram" value="${escapeHtml(site.instagram)}" placeholder="ionasticot" />
+        <p class="field__help">Le pseudo, sans @ (ou le lien du profil).</p>
+      </label>
+    </section>
+
+    <div class="actions">
+      <button class="button button--primary" type="button" data-save>Enregistrer</button>
+      <a class="bar__link" href="/#/infos" target="_blank" rel="noopener">Voir la page Infos</a>
+    </div>`;
+  setBusy(state.busy);
+}
+
 function renderEditor() {
+  if (state.view === "site") return renderSiteEditor();
   const project = currentProject();
   if (!project) {
     editorEl.innerHTML = `<p class="empty">Aucun projet. Créez-en un avec « + Nouveau projet ».</p>`;
@@ -285,14 +409,52 @@ function renderEditor() {
       </label>
     </section>
 
+    <details class="card" ${EN_FIELDS.some((key) => project[key]) || partner.name_en ? "open" : ""}>
+      <summary>Textes en anglais</summary>
+      <p class="field__help" style="margin: 0 0 0.9rem">Affichés quand le site est en anglais (bouton fr / en). Un champ vide reprend le texte français.
+        Le préfixe du partenaire (« pour le », « avec »…) est traduit automatiquement.</p>
+      <label class="field">
+        <span class="field__label">Titre</span>
+        <input class="input" name="title_en" value="${escapeHtml(project.title_en)}" placeholder="${escapeHtml(project.title)}" />
+      </label>
+      <label class="field">
+        <span class="field__label">Résumé</span>
+        <input class="input" name="summary_en" value="${escapeHtml(project.summary_en)}" placeholder="${escapeHtml(project.summary)}" />
+      </label>
+      <label class="field">
+        <span class="field__label">Partenaire (si son nom change en anglais)</span>
+        <input class="input" name="partner_en" value="${escapeHtml(partner.name_en)}" placeholder="${escapeHtml(partner.name)}" />
+      </label>
+      <label class="field">
+        <span class="field__label">Description</span>
+        <textarea class="input" name="body_en">${escapeHtml(project.body_en)}</textarea>
+      </label>
+      <label class="field">
+        <span class="field__label">Crédits</span>
+        <input class="input" name="credits_en" value="${escapeHtml(project.credits_en)}" placeholder="${escapeHtml(project.credits ?? "Photographs: …")}" />
+      </label>
+    </details>
+
     <section class="card">
-      <h2>Images</h2>
-      <p class="field__help" style="margin: -0.5rem 0 0.9rem">Glisser les images pour les réordonner. ★ choisit la couverture (grille des projets).</p>
+      <h2>Images et vidéos</h2>
+      <p class="field__help" style="margin: -0.5rem 0 0.9rem">Glisser pour réordonner. ★ choisit la couverture (grille des projets), ⟳ tourne l’image d’un quart de tour.</p>
       <ol class="gallery" data-gallery></ol>
       <label class="dropzone" data-drop="images">
         <input type="file" accept="image/*,.tif,.tiff,.svg" multiple />
         <span>Déposer des images ici ou <u>parcourir</u><br /><small>JPG, PNG, TIFF, GIF animé… en pleine résolution</small></span>
       </label>
+      <div class="field video-field">
+        <span class="field__label">Ajouter une vidéo YouTube au carrousel</span>
+        <div class="video-field__row">
+          <input class="input" data-video-url placeholder="https://www.youtube.com/watch?v=…" aria-label="Lien de la vidéo YouTube" />
+          <button class="button" type="button" data-add-video>Ajouter</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>Miniature <code>grille des projets</code></h2>
+      <div class="cover" data-cover-preview></div>
     </section>
 
     <section class="card">
@@ -326,29 +488,151 @@ function renderEditor() {
   setBusy(state.busy);
 }
 
+const FALLBACK = `onerror="this.replaceWith(Object.assign(document.createElement('span'), { textContent: 'Aperçu après enregistrement' }))"`;
+
 function renderGallery() {
   const project = currentProject();
   const gallery = $("[data-gallery]", editorEl);
-  const cover = project.images.includes(project.cover) ? project.cover : project.images[0];
+  const cover = coverOf(project);
+  const last = project.images.length - 1;
   gallery.innerHTML = project.images
-    .map(
-      (name, index) => `<li class="thumb" draggable="true" data-index="${index}">
-        <div class="thumb__frame">
-          <img src="${escapeHtml(previewUrl(project.slug, project.folder, name))}" alt="" loading="lazy"
-            onerror="this.replaceWith(Object.assign(document.createElement('span'), { textContent: 'Aperçu après enregistrement' }))" />
-        </div>
+    .map((name, index) => {
+      const video = youtubeId(name);
+      const turn = video ? 0 : pendingRotation(project, name);
+      const preview = video
+        ? `<img src="https://i.ytimg.com/vi/${escapeHtml(video)}/mqdefault.jpg" alt="" loading="lazy" />`
+        : `<img src="${escapeHtml(previewUrl(project.slug, project.folder, name))}" alt="" loading="lazy" style="rotate: ${turn}deg" ${FALLBACK} />`;
+      return `<li class="thumb${video ? " thumb--video" : ""}" draggable="true" data-index="${index}">
+        <div class="thumb__frame">${preview}</div>
         <span class="thumb__index">${index + 1}</span>
         ${name === cover ? `<span class="thumb__cover">Couverture</span>` : ""}
+        ${video ? `<span class="thumb__cover thumb__cover--video">Vidéo</span>` : ""}
         <div class="thumb__tools">
-          <button class="icon-button${name === cover ? " is-on" : ""}" type="button" data-cover title="Utiliser comme couverture">★</button>
+          ${video ? "" : `<button class="icon-button${name === cover ? " is-on" : ""}" type="button" data-cover title="Utiliser comme couverture">★</button>`}
+          ${video ? "" : `<button class="icon-button${rotationOf(project, name) ? " is-on" : ""}" type="button" data-rotate title="Tourner d’un quart de tour (sens horaire)">⟳</button>`}
           <button class="icon-button" type="button" data-left title="Avancer" ${index === 0 ? "hidden" : ""}>←</button>
-          <button class="icon-button" type="button" data-right title="Reculer" ${index === project.images.length - 1 ? "hidden" : ""}>→</button>
+          <button class="icon-button" type="button" data-right title="Reculer" ${index === last ? "hidden" : ""}>→</button>
           <button class="icon-button" type="button" data-remove title="Retirer du projet">×</button>
         </div>
-        <span class="thumb__name" title="${escapeHtml(name)}">${escapeHtml(name)}</span>
-      </li>`
-    )
+        <span class="thumb__name" title="${escapeHtml(name)}">${escapeHtml(video ? `YouTube · ${video}` : name)}</span>
+      </li>`;
+    })
     .join("");
+  renderCover();
+}
+
+/* ---------- Miniature : recadrage 3:2 de la couverture ---------- */
+
+// Rectangle { x, y, w, h } en fractions de l'image -> position de l'image dans un cadre 3:2.
+function cropStyle(crop) {
+  return `width: ${100 / crop.w}%; height: ${100 / crop.h}%; left: ${(-crop.x / crop.w) * 100}%; top: ${(-crop.y / crop.h) * 100}%`;
+}
+
+// Le plus grand cadre 3:2 qui tient dans l'image (ratio largeur / hauteur), à un zoom donné, centré par défaut.
+function cropFrame(ratio, zoom = 1, center = { cx: 0.5, cy: 0.5 }) {
+  const w = (ratio >= CARD_RATIO ? CARD_RATIO / ratio : 1) / zoom;
+  const h = (ratio >= CARD_RATIO ? 1 : ratio / CARD_RATIO) / zoom;
+  const clamp = (value, max) => Math.min(Math.max(value, 0), max);
+  return { x: clamp(center.cx - w / 2, 1 - w), y: clamp(center.cy - h / 2, 1 - h), w, h };
+}
+
+function renderCover() {
+  const project = currentProject();
+  const box = $("[data-cover-preview]", editorEl);
+  if (!box) return;
+  const cover = coverOf(project);
+  if (!cover) {
+    box.innerHTML = `<p class="field__help">Ajoutez une image au projet pour choisir sa miniature.</p>`;
+    return;
+  }
+  const crop = project.coverCrop?.file === cover ? project.coverCrop : null;
+  const src = escapeHtml(previewUrl(project.slug, project.folder, cover));
+  box.innerHTML = `
+    <div class="cover__frame">
+      <img src="${src}" alt="" class="${crop ? "is-cropped" : ""}" style="${crop ? cropStyle(crop) : ""}" ${FALLBACK} />
+    </div>
+    <div class="cover__side">
+      <p class="field__help">Telle qu’elle apparaît dans la grille des projets (format 3:2). Par défaut, l’image est centrée.</p>
+      <div class="cover__actions">
+        <button class="button" type="button" data-crop>Recadrer la miniature</button>
+        ${crop ? `<button class="button" type="button" data-crop-reset>Revenir au centrage automatique</button>` : ""}
+      </div>
+    </div>`;
+}
+
+async function editCrop(project) {
+  const cover = coverOf(project);
+  if (!cover) return;
+  if (pendingRotation(project, cover)) {
+    return toast("Enregistrez d’abord : la couverture vient d’être tournée.", { error: true });
+  }
+  const src = previewUrl(project.slug, project.folder, cover);
+  const image = await new Promise((resolve) => {
+    const element = new Image();
+    element.onload = () => resolve(element);
+    element.onerror = () => resolve(null);
+    element.src = src;
+  });
+  if (!image) return toast("Aperçu indisponible : enregistrez d’abord.", { error: true });
+
+  const ratio = image.naturalWidth / image.naturalHeight;
+  const saved = project.coverCrop?.file === cover ? project.coverCrop : null;
+  const base = cropFrame(ratio);
+  let zoom = saved ? Math.max(1, base.w / saved.w) : 1;
+  let frame = saved ? { x: saved.x, y: saved.y, w: base.w / zoom, h: base.h / zoom } : base;
+
+  const done = ask({
+    title: "Recadrer la miniature",
+    html: `
+      <p class="field__help" style="margin-top: 0">Déplacer le cadre à la souris ; la glissière agrandit.</p>
+      <div class="cropper" data-cropper style="aspect-ratio: ${ratio}; width: min(100%, calc(60vh * ${ratio}))">
+        <img src="${escapeHtml(src)}" alt="" draggable="false" />
+        <div class="cropper__frame" data-crop-frame></div>
+      </div>
+      <label class="cropper__zoom">Zoom <input type="range" min="1" max="4" step="0.01" value="${zoom}" data-crop-zoom /></label>`,
+    actions: [
+      { label: "Annuler", value: "cancel" },
+      { label: "Appliquer", value: "apply", kind: "button--primary" }
+    ]
+  });
+
+  const area = $("[data-cropper]", dialogEl);
+  const box = $("[data-crop-frame]", dialogEl);
+  const draw = () => {
+    Object.assign(box.style, { left: `${frame.x * 100}%`, top: `${frame.y * 100}%`, width: `${frame.w * 100}%`, height: `${frame.h * 100}%` });
+  };
+  draw();
+
+  $("[data-crop-zoom]", dialogEl).addEventListener("input", (event) => {
+    zoom = Number(event.target.value);
+    frame = cropFrame(ratio, zoom, { cx: frame.x + frame.w / 2, cy: frame.y + frame.h / 2 });
+    draw();
+  });
+
+  let drag = null;
+  box.addEventListener("pointerdown", (event) => {
+    event.preventDefault();
+    box.setPointerCapture(event.pointerId);
+    drag = { x: event.clientX, y: event.clientY, start: { ...frame } };
+  });
+  box.addEventListener("pointermove", (event) => {
+    if (!drag) return;
+    const rect = area.getBoundingClientRect();
+    const x = drag.start.x + (event.clientX - drag.x) / rect.width;
+    const y = drag.start.y + (event.clientY - drag.y) / rect.height;
+    frame.x = Math.min(Math.max(x, 0), 1 - frame.w);
+    frame.y = Math.min(Math.max(y, 0), 1 - frame.h);
+    draw();
+  });
+  const stop = () => (drag = null);
+  box.addEventListener("pointerup", stop);
+  box.addEventListener("pointercancel", stop);
+
+  if ((await done) !== "apply") return;
+  const round = (value) => Math.round(value * 10000) / 10000;
+  project.coverCrop = { file: cover, x: round(frame.x), y: round(frame.y), w: round(frame.w), h: round(frame.h) };
+  renderCover();
+  touch(project);
 }
 
 function renderSticker() {
@@ -373,11 +657,23 @@ function renderSticker() {
 
 /* Saisie : le modèle est mis à jour sans re-rendre le formulaire (le curseur reste en place). */
 editorEl.addEventListener("input", (event) => {
-  const project = currentProject();
   const { name, value } = event.target;
+  if (name?.startsWith("site:")) {
+    const key = name.slice(5);
+    state.content.site[key] = key.startsWith("edito") ? toParagraphs(value) : value.trim();
+    return touch(null);
+  }
+  const project = currentProject();
   if (!project || !name) return;
 
-  if (name === "title") {
+  if (EN_FIELDS.includes(name)) {
+    project[name] = value;
+    return touch(project);
+  } else if (name === "partner_en") {
+    project.partner ??= { prefix: "", name: "" };
+    project.partner.name_en = value;
+    return touch(project);
+  } else if (name === "title") {
     project.title = value;
     if (state.fresh.has(project)) setSlug(project, uniqueSlug(slugify(value), project));
   } else if (name === "summary" || name === "body" || name === "year" || name === "credits") {
@@ -407,25 +703,40 @@ function setSlug(project, slug) {
 }
 
 editorEl.addEventListener("click", (event) => {
-  const project = currentProject();
   const button = event.target.closest("button");
-  if (!project || !button) return;
+  if (button?.matches("[data-save]")) return save();
+  const project = currentProject();
+  if (state.view !== "project" || !project || !button) return;
   const index = Number(button.closest("[data-index]")?.dataset.index);
+  const name = project.images[index];
 
   if (button.matches("[data-cover]")) {
-    project.cover = project.images[index];
+    project.cover = name;
+  } else if (button.matches("[data-rotate]")) {
+    project.rotations ??= {};
+    project.rotations[name] = (rotationOf(project, name) + 90) % 360;
+    if (!project.rotations[name]) delete project.rotations[name];
+    // Le recadrage de la miniature ne correspond plus à l'image tournée.
+    if (project.coverCrop?.file === name) delete project.coverCrop;
   } else if (button.matches("[data-left]")) {
     move(project.images, index, index - 1);
   } else if (button.matches("[data-right]")) {
     move(project.images, index, index + 1);
   } else if (button.matches("[data-remove]")) {
     project.images.splice(index, 1);
+    if (project.rotations) delete project.rotations[name];
+  } else if (button.matches("[data-add-video]")) {
+    return addVideo(project);
+  } else if (button.matches("[data-crop]")) {
+    return editCrop(project);
+  } else if (button.matches("[data-crop-reset]")) {
+    delete project.coverCrop;
+    renderCover();
+    return touch(project);
   } else if (button.matches("[data-remove-sticker]")) {
     project.sticker = "";
     renderSticker();
     return touch(project);
-  } else if (button.matches("[data-save]")) {
-    return save();
   } else if (button.matches("[data-delete]")) {
     return removeProject(project);
   } else {
@@ -440,6 +751,26 @@ sortable(editorEl, ".gallery .thumb", (from, to) => {
   move(currentProject().images, from, to);
   renderGallery();
   touch();
+});
+
+function addVideo(project) {
+  const field = $("[data-video-url]", editorEl);
+  const id = parseYoutube(field.value);
+  if (!id) return toast("Lien YouTube non reconnu.", { error: true });
+  const entry = `youtube:${id}`;
+  if (project.images.includes(entry)) return toast("Cette vidéo est déjà dans le carrousel.", { error: true });
+  project.images.push(entry);
+  field.value = "";
+  renderGallery();
+  touch(project);
+  toast("Vidéo ajoutée à la fin du carrousel. Pensez à enregistrer.");
+}
+
+editorEl.addEventListener("keydown", (event) => {
+  if (event.key === "Enter" && event.target.matches("[data-video-url]")) {
+    event.preventDefault();
+    addVideo(currentProject());
+  }
 });
 
 /* ---------- Envoi d'images ---------- */
@@ -521,6 +852,7 @@ $("[data-new]").addEventListener("click", () => {
   state.content.projects.unshift(project);
   state.fresh.add(project);
   state.current = 0;
+  state.view = "project";
   searchEl.value = "";
   touch(project);
   revealCurrent();
@@ -558,6 +890,7 @@ async function save() {
   setBusy(true);
   try {
     state.content.projects.forEach(tidy);
+    tidySite(state.content.site);
     toast("Enregistrement…", { duration: 0 });
     await api("content", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(state.content) });
     state.dirty = false;
@@ -578,7 +911,7 @@ async function save() {
       return false;
     }
     toast("Enregistré.");
-    if (currentProject()) {
+    if (state.view === "project" && currentProject()) {
       renderGallery();
       renderSticker();
       $("[data-view]", editorEl).href = `/#/projet/${currentProject().slug}`;

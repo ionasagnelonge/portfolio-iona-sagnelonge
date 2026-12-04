@@ -9,6 +9,9 @@ Usage :
   pip install pillow
   python scripts/optimize_images.py           # ne traite que les images nouvelles/modifiées
   python scripts/optimize_images.py --force   # régénère tout
+
+Les vidéos YouTube du carrousel (« youtube:<id> ») sont ignorées ; la rotation choisie dans le CMS
+(`rotations` d'un projet, en degrés dans le sens horaire) est appliquée aux images produites.
 """
 
 import argparse
@@ -38,6 +41,8 @@ STICKER_DIR = "stickers"
 ANIMATED_WIDTHS = [640, 1080]
 QUALITY = 80
 LQIP_WIDTH = 24
+# Rotation horaire demandée -> transposition Pillow (sans perte, sans rééchantillonnage).
+ROTATIONS = {90: Image.Transpose.ROTATE_270, 180: Image.Transpose.ROTATE_180, 270: Image.Transpose.ROTATE_90}
 
 CMYK_PROFILES = [
     Path(os.environ.get("WINDIR", "C:/Windows")) / "System32/spool/drivers/color/RSWOP.icm",
@@ -55,13 +60,27 @@ def slugify(value):
     return re.sub(r"[^a-z0-9]+", "-", value.lower()).strip("-") or "image"
 
 
-def find_entry(directory, name):
-    """Retrouve un fichier quelle que soit la normalisation Unicode (macOS écrit en NFD)."""
+def find_entry(directories, name):
+    """Retrouve un fichier quelle que soit la normalisation Unicode (macOS écrit en NFD).
+
+    `directories` : un dossier ou une liste de dossiers. Hors macOS, « pâle » écrit en NFC et en NFD
+    donne deux dossiers distincts : on cherche dans chacun."""
+    if isinstance(directories, Path):
+        directories = [directories]
     target = nfc(name)
-    for entry in directory.iterdir():
-        if nfc(entry.name) == target:
-            return entry
-    raise FileNotFoundError(f"{name} introuvable dans {directory}")
+    for directory in directories:
+        for entry in directory.iterdir():
+            if nfc(entry.name) == target:
+                return entry
+    raise FileNotFoundError(f"{name} introuvable dans {', '.join(str(d) for d in directories)}")
+
+
+def find_folders(name):
+    """Tous les dossiers de data/ dont le nom correspond, quelle que soit la normalisation Unicode."""
+    folders = [entry for entry in DATA_DIR.iterdir() if entry.is_dir() and nfc(entry.name) == nfc(name)]
+    if not folders:
+        raise FileNotFoundError(f"Dossier {name} introuvable dans {DATA_DIR}")
+    return folders
 
 
 def open_source(path):
@@ -133,7 +152,13 @@ def make_sticker(image, width):
     return sticker.crop(sticker.getbbox() or (0, 0, *canvas_size))
 
 
-def is_fresh(meta, source):
+def rotated(image, rotate):
+    return image.transpose(ROTATIONS[rotate]) if rotate in ROTATIONS else image
+
+
+def is_fresh(meta, source, rotate):
+    if (meta or {}).get("rotate", 0) != rotate:
+        return False
     outputs = [ROOT / "public" / s["src"] for s in (meta or {}).get("srcset", [])]
     if not outputs or not all(p.exists() for p in outputs):
         return False
@@ -141,8 +166,8 @@ def is_fresh(meta, source):
 
 
 def process(job):
-    source, out_base, previous, kind = job
-    if is_fresh(previous, source):
+    source, out_base, previous, kind, rotate = job
+    if is_fresh(previous, source, rotate):
         return previous
 
     image = open_source(source)
@@ -165,7 +190,7 @@ def process(job):
         frames, durations = [], []
         for index in range(image.n_frames):
             image.seek(index)
-            frames.append(image.convert("RGBA"))
+            frames.append(rotated(image.convert("RGBA"), rotate))
             durations.append(image.info.get("duration", 100))
         width, height = frames[0].size
         widths = target_widths(width, ANIMATED_WIDTHS)
@@ -181,7 +206,7 @@ def process(job):
         if image.format == "JPEG":
             # Décodage JPEG à échelle réduite : beaucoup plus rapide sur les très grands fichiers.
             image.draft(image.mode, (WIDTHS[-1], WIDTHS[-1] * image.height // image.width))
-        image = to_rgb(ImageOps.exif_transpose(image))
+        image = rotated(to_rgb(ImageOps.exif_transpose(image)), rotate)
         width, height = image.size
         # Les dimensions de référence sont celles de l'original (après rotation EXIF).
         original = Image.open(source) if source.suffix.lower() != ".svg" else None
@@ -189,6 +214,8 @@ def process(job):
             ow, oh = original.size
             orientation = original.getexif().get(0x0112, 1)
             if orientation in (5, 6, 7, 8):
+                ow, oh = oh, ow
+            if rotate in (90, 270):
                 ow, oh = oh, ow
             width, height = ow, oh
         sources = []
@@ -201,6 +228,8 @@ def process(job):
     meta = {"w": width, "h": height, "color": color, "lqip": lqip, "srcset": sources}
     if animated:
         meta["animated"] = True
+    if rotate:
+        meta["rotate"] = rotate
     return meta
 
 
@@ -226,21 +255,25 @@ def main():
     jobs, keys = [], []
 
     for project in projects:
-        if not project.get("images"):
+        if not any(not name.startswith("youtube:") for name in project.get("images", [])):
             continue
-        folder = find_entry(DATA_DIR, project["folder"])
+        folder = find_folders(project["folder"])
         out_dir = OUT_DIR / project["slug"]
         out_dir.mkdir(parents=True, exist_ok=True)
         used_names = set()
         kind = project.get("kind", "image")
+        rotations = project.get("rotations") or {}
         for filename in project["images"]:
+            if filename.startswith("youtube:"):
+                continue
+            rotate = int(rotations.get(filename, 0)) % 360
             source = find_entry(folder, filename)
             name = slugify(Path(filename).stem)
             while name in used_names:
                 name += "-b"
             used_names.add(name)
             key = f"{project['slug']}/{nfc(filename)}"
-            jobs.append((source, out_dir / name, previous.get(key), kind))
+            jobs.append((source, out_dir / name, previous.get(key), kind, rotate))
             keys.append(key)
 
     with ProcessPoolExecutor(max_workers=max(1, (os.cpu_count() or 2) - 1)) as pool:

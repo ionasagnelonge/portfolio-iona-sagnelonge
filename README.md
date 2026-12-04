@@ -44,8 +44,10 @@ npm run cms      # ouvre http://localhost:5173/cms/
 ```
 
 L’interface permet de créer, modifier, réordonner et supprimer les projets : titre, catégories,
-résumé, méta (préfixe, partenaire, année), description, images ordonnées (glisser-déposer, ★ pour
-la couverture) et sticker.
+résumé, méta (préfixe, partenaire, année), description, textes en anglais, images ordonnées
+(glisser-déposer, ★ pour la couverture, ⟳ pour tourner d’un quart de tour), vidéos YouTube dans
+le carrousel, recadrage de la miniature de la grille et sticker. Le bouton **Introduction et contact**
+modifie le texte d’introduction de l’accueil (français et anglais), l’e-mail, le téléphone et l’Instagram.
 
 - **Enregistrer** (ou Ctrl+S) écrit `projects.json`, range les originaux envoyés dans `data/`
   et lance l’optimisation des images.
@@ -59,13 +61,19 @@ L’interface n’existe qu’en local (`npm run cms` / `npm run dev`), pas sur 
 
 Tout le contenu est dans **`public/content/projects.json`** :
 
-- `site` : bio, `skills` (compétences) et `cv` (page Infos), `email`, `instagram` et `credits` (page Contact).
+- `site` : `edito` (introduction de l’accueil), `skills` (compétences) et `cv` (page Infos), `email`, `phone`,
+  `instagram`, `credits` et `legal` (mentions en bas de la page Infos).
 - `categories` : disciplines, avec leur glyphe (dessin tiré de la police Feroniapi) et leur couleur.
+- **Anglais** : chaque texte peut avoir sa traduction dans un champ voisin suffixé `_en`
+  (`title_en`, `edito_en`, `items_en`, `label_en`…). Sans traduction, le site affiche le français.
 - `projects` : un objet par projet, **dans l’ordre d’affichage**.
   - `folder` : nom du dossier dans `data/` contenant les originaux.
   - `images` : noms des fichiers, dans l’ordre voulu. `cover` : l’image de la grille des projets.
   - `sticker` : l’image détourée du mur d’accueil (voir plus bas).
   - `summary`, `body` (paragraphes séparés par une ligne vide), `credits`, `links`.
+  - Une vidéo YouTube se range parmi les images sous la forme `"youtube:<identifiant>"`.
+  - `rotations` : `{ "image.jpg": 90 }`, rotation en degrés (sens horaire) appliquée par l’optimisation.
+  - `coverCrop` : recadrage 3:2 de la miniature (`file`, `x`, `y`, `w`, `h` en fractions de l’image).
 
 Modifier un texte ne nécessite rien d’autre que d’éditer ce fichier.
 

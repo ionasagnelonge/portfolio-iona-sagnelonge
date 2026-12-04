@@ -26,8 +26,59 @@ const state = {
   projects: [],
   images: {},
   filter: null,
-  route: null
+  route: null,
+  lang: storedLang()
 };
+
+/* ---------- Langue (fr / en) ---------- */
+
+function storedLang() {
+  try {
+    return localStorage.getItem("lang") === "en" ? "en" : "fr";
+  } catch {
+    return "fr";
+  }
+}
+
+// Texte de l'interface dans la langue choisie.
+const t = (fr, en) => (state.lang === "en" ? en : fr);
+
+// Champ de contenu traduit (« title_en » à côté de « title ») ; à défaut, le français.
+function loc(object, key) {
+  if (state.lang === "en") {
+    const value = object?.[`${key}_en`];
+    const filled = Array.isArray(value) ? value.some((line) => String(line).trim()) : String(value ?? "").trim();
+    if (filled) return value;
+  }
+  return object?.[key];
+}
+
+// Textes fixes de la page (menu, visionneuse…) et état du bouton fr / en.
+function applyLanguage() {
+  document.documentElement.lang = state.lang;
+  document.querySelectorAll("[data-fr]").forEach((element) => (element.textContent = element.dataset[state.lang]));
+  document.querySelectorAll("[data-fr-label]").forEach((element) => element.setAttribute("aria-label", element.dataset[`${state.lang}Label`]));
+  document.querySelectorAll("[data-lang]").forEach((button) => button.setAttribute("aria-pressed", String(button.dataset.lang === state.lang)));
+  fitHeader();
+}
+
+function setLanguage(lang) {
+  if (lang === state.lang) return;
+  state.lang = lang;
+  try {
+    localStorage.setItem("lang", lang);
+  } catch {
+    // Stockage indisponible (navigation privée) : la langue vaut pour cette visite.
+  }
+  applyLanguage();
+  if (!state.route) return;
+  // La page est reconstruite dans la nouvelle langue, au même endroit.
+  const y = window.scrollY;
+  renderRoute(state.route);
+  window.scrollTo(0, y);
+  updateScrolled();
+  scrollbar.update();
+}
 
 /* ---------- Utilitaires ---------- */
 
@@ -102,27 +153,47 @@ function capturePointer(element, event) {
 }
 
 function setTitle(title) {
-  document.title = title ? `${title} — ${state.site.name}` : `${state.site.name} — illustration, édition, didactique`;
+  document.title = title ? `${title} — ${state.site.name}` : `${state.site.name} — ${t("illustration, édition, didactique", "illustration, publishing, didactics")}`;
 }
 
 function categoryLabels(project) {
   return project.categories
-    .map((key) => state.categories[key]?.label)
+    .map((key) => loc(state.categories[key], "label"))
     .filter(Boolean)
     .join(", ");
 }
 
 // Partenaire ou client du projet (« La Physique Autrement ») ; à défaut, ses disciplines.
 function partnerName(project) {
-  const name = project.partner?.name;
+  const name = loc(project.partner, "name");
   return name ? name.charAt(0).toUpperCase() + name.slice(1) : categoryLabels(project);
 }
 
+// En anglais, le préfixe (« pour le », « avec »…) est traduit d'office.
+const PREFIXES_EN = [
+  [/^en collaboration avec/i, "in collaboration with"],
+  [/^avec/i, "with"],
+  [/^pour/i, "for"]
+];
+
 // Même chose, dans le fil d'une phrase (« avec La Physique Autrement »).
 function partnerPhrase(project) {
-  const { prefix, name } = project.partner ?? {};
+  let prefix = project.partner?.prefix ?? "";
+  const name = loc(project.partner, "name");
   if (!name) return categoryLabels(project);
+  if (state.lang === "en" && prefix) prefix = PREFIXES_EN.find(([pattern]) => pattern.test(prefix))?.[1] ?? "";
   return prefix ? `${prefix} ${name}` : partnerName(project);
+}
+
+/* ---------- Vidéos YouTube du carrousel (« youtube:<id> » dans la liste des images) ---------- */
+
+function youtubeId(entry) {
+  return /^youtube:([\w-]{6,})$/.exec(String(entry))?.[1] ?? null;
+}
+
+// Images du projet que la visionneuse fait défiler (sans les vidéos).
+function viewableImages(project) {
+  return project.images.filter((file) => !youtubeId(file) && imageMeta(project.slug, file));
 }
 
 /* ---------- Stickers ---------- */
@@ -150,16 +221,16 @@ function renderHome() {
 
   view.innerHTML = `
     <h1 class="visually-hidden">Iona Sagnelonge — portfolio</h1>
-    <section class="wall" aria-label="Mur de stickers des projets">
+    <section class="wall" aria-label="${t("Mur de stickers des projets", "Wall of project stickers")}">
       ${stickers
         .map(
           ({ project, sticker }) => `<a class="sticker${sticker.cutout ? "" : " sticker--photo"}" href="#/projet/${project.slug}" draggable="false"
-            data-label="${escapeHtml(project.title)}" style="--ratio: ${sticker.meta.w / sticker.meta.h}">
-            ${stickerImg(sticker, "(max-width: 600px) 40vw, 16vw", project.title)}
+            data-label="${escapeHtml(loc(project, "title"))}" style="--ratio: ${sticker.meta.w / sticker.meta.h}">
+            ${stickerImg(sticker, "(max-width: 600px) 50vw, 22vw", loc(project, "title"))}
           </a>`
         )
         .join("")}
-      <a class="wall__more" href="#/projets" aria-label="Voir les projets">↓</a>
+      <a class="wall__more" href="#/projets" aria-label="${t("Voir les projets", "See the projects")}">↓</a>
     </section>
     ${editoSection()}
     ${projectsSection()}`;
@@ -172,9 +243,9 @@ function renderHome() {
 
 // Édito : un volet blanc qui glisse sur le mur de stickers, avant les projets.
 function editoSection() {
-  const text = state.site.edito ?? [];
+  const text = loc(state.site, "edito") ?? [];
   if (!text.length) return "";
-  return `<section class="edito" aria-label="Édito">
+  return `<section class="edito" aria-label="${t("Édito", "Introduction")}">
     <div class="edito__text">${text.map((block) => `<p>${escapeHtml(block)}</p>`).join("")}</div>
   </section>`;
 }
@@ -426,7 +497,8 @@ const wall = (() => {
     tooltip.classList.remove("is-visible");
   }
 
-  // Grille irrégulière : chaque sticker occupe une case, décalé, tourné, de taille variable.
+  // Grille irrégulière : chaque sticker occupe une case, décalé et tourné.
+  // Tous ont la même surface (un sticker en longueur n'écrase pas les autres), un peu plus grande que la case.
   function scatter() {
     const [top, right, bottom, left] = INSET;
     const width = root.clientWidth - left - right;
@@ -440,16 +512,23 @@ const wall = (() => {
     const slots = Array.from({ length: rows * cols }, (_, index) => index)
       .sort(() => Math.random() - 0.5)
       .slice(0, count);
+    const cell = Math.min(cellW, cellH);
+    const side = cell * (narrow ? 1.05 : 1.12);
 
     items.forEach((sticker, index) => {
       const ratio = Number(sticker.style.getPropertyValue("--ratio")) || 1;
       const slot = slots[index];
       const col = slot % cols;
       const row = Math.floor(slot / cols);
-      // Taille : la plus grande dimension remplit 70 à 100 % de la case.
-      const box = Math.min(cellW, cellH) * random(narrow ? 0.72 : 0.7, narrow ? 0.95 : 1);
-      const w = ratio >= 1 ? box : box * ratio;
-      const h = w / ratio;
+      // Surface d'un carré de côté `side` ; un sticker très allongé est un peu raccourci.
+      let w = side * Math.sqrt(ratio);
+      let h = side / Math.sqrt(ratio);
+      const longest = cell * 1.45;
+      if (Math.max(w, h) > longest) {
+        const fit = longest / Math.max(w, h);
+        w *= fit;
+        h *= fit;
+      }
       sticker.style.width = `${w}px`;
       const cx = left + (col + 0.5) * cellW + random(-0.2, 0.2) * cellW;
       const cy = top + (row + 0.5) * cellH + random(-0.2, 0.2) * cellH;
@@ -483,20 +562,36 @@ const wall = (() => {
 
 /* ---------- Projets (sous le mur, sur l'accueil) ---------- */
 
+// Recadrage choisi dans le CMS : rectangle 3:2 { x, y, w, h } en fractions de l'image (celle de la couverture).
+function validCrop(crop, cover) {
+  if (!crop || crop.file !== cover) return null;
+  const { x, y, w, h } = crop;
+  const ok = [x, y, w, h].every(Number.isFinite) && w > 0 && h > 0 && w <= 1 && h <= 1;
+  return ok ? crop : null;
+}
+
+function coverImage(project, cover) {
+  const crop = validCrop(project.coverCrop, project.cover);
+  // L'image recadrée est agrandie : on demande une source plus large en proportion.
+  const zoom = crop ? 1 / crop.w : 1;
+  const sizes = `(max-width: 600px) ${Math.round(92 * zoom)}vw, (max-width: 1000px) ${Math.round(46 * zoom)}vw, ${Math.round(31 * zoom)}vw`;
+  const html = imgTag(cover, { sizes, alt: loc(project, "title"), className: crop ? "card__img--crop" : "" });
+  if (!crop) return html;
+  const style = `width: ${(100 / crop.w).toFixed(3)}%; height: ${(100 / crop.h).toFixed(3)}%; left: ${((-crop.x / crop.w) * 100).toFixed(3)}%; top: ${((-crop.y / crop.h) * 100).toFixed(3)}%`;
+  return html.replace("<img ", `<img style="${style}" `);
+}
+
 function projectCard(project) {
   const cover = project.cover ? imageMeta(project.slug, project.cover) : null;
   const visual = cover
-    ? `<div class="card__image" style="${placeholderStyle(cover)}">${imgTag(cover, {
-        sizes: "(max-width: 600px) 92vw, (max-width: 1000px) 46vw, 31vw",
-        alt: project.title
-      })}</div>`
-    : `<div class="card__image card__image--text">${glyph(state.categories[project.categories[0]]?.glyph ?? "pasteque")}<span>En cours</span></div>`;
+    ? `<div class="card__image" style="${placeholderStyle(cover)}">${coverImage(project, cover)}</div>`
+    : `<div class="card__image card__image--text">${glyph(state.categories[project.categories[0]]?.glyph ?? "pasteque")}<span>${t("En cours", "In progress")}</span></div>`;
 
   return `<a class="card" href="#/projet/${project.slug}" data-categories="${project.categories.join(" ")}">
     <div class="card__frame">
       ${visual}
     </div>
-    <h2 class="card__title"><span class="card__title-text">${escapeHtml(project.title)}</span></h2>
+    <h2 class="card__title"><span class="card__title-text">${escapeHtml(loc(project, "title"))}</span></h2>
     <p class="card__meta">${escapeHtml(partnerName(project))}${project.year ? ` · ${escapeHtml(project.year)}` : ""}</p>
   </a>`;
 }
@@ -504,13 +599,13 @@ function projectCard(project) {
 function filterBar() {
   const used = new Set(state.projects.flatMap((project) => project.categories));
   const keys = Object.keys(state.categories).filter((key) => used.has(key));
-  const all = `<li><button class="filter" type="button" data-filter="" aria-pressed="${!state.filter}"><span class="nav-word">tous</span></button></li>`;
+  const all = `<li><button class="filter" type="button" data-filter="" aria-pressed="${!state.filter}"><span class="nav-word">${t("tous", "all")}</span></button></li>`;
   return (
     all +
     keys
       .map((key) => {
         const category = state.categories[key];
-        return `<li><button class="filter" type="button" data-filter="${key}" aria-pressed="${state.filter === key}"><span class="nav-word">${escapeHtml(category.label.toLowerCase())}</span></button></li>`;
+        return `<li><button class="filter" type="button" data-filter="${key}" aria-pressed="${state.filter === key}"><span class="nav-word">${escapeHtml(loc(category, "label").toLowerCase())}</span></button></li>`;
       })
       .join("")
   );
@@ -546,8 +641,8 @@ function applyFilter(animate = false) {
 
 function projectsSection() {
   return `<section class="projects" id="projets" aria-labelledby="projets-title">
-    <h2 class="visually-hidden" id="projets-title">Projets</h2>
-    <ul class="filters" aria-label="Filtrer par discipline">${filterBar()}</ul>
+    <h2 class="visually-hidden" id="projets-title">${t("Projets", "Projects")}</h2>
+    <ul class="filters" aria-label="${t("Filtrer par discipline", "Filter by discipline")}">${filterBar()}</ul>
     <div class="grid">${state.projects.map(projectCard).join("")}</div>
   </section>`;
 }
@@ -562,42 +657,57 @@ function scrollToProjects(behavior = "smooth") {
 
 /* ---------- Projet ---------- */
 
+function stripImage(project, item, title) {
+  const { meta, file, view } = item;
+  // PNG et GIF (souvent détourés) : fond blanc, sans l'aperçu flou qui assombrit la transparence.
+  const plain = /\.(png|gif)$/i.test(file) || meta.animated;
+  const background = plain ? "" : ` ${placeholderStyle(meta)}`;
+  return `<button class="strip__item${plain ? " strip__item--plain" : ""}" type="button" data-shot="${view}" aria-label="${t("Agrandir l’image", "Enlarge image")} ${view + 1}"
+    style="aspect-ratio: ${meta.w} / ${meta.h}; --ratio: ${meta.w / meta.h};${background}">
+    ${imgTag(meta, { sizes: "(max-width: 600px) 90vw, 70vw", alt: `${title}, image ${view + 1}`, eager: item.position < 3 })}
+  </button>`;
+}
+
+function stripVideo(item, title) {
+  return `<div class="strip__item strip__item--video" style="aspect-ratio: 16 / 9; --ratio: ${16 / 9}">
+    <iframe src="https://www.youtube-nocookie.com/embed/${item.video}?rel=0" title="${escapeHtml(title)} — ${t("vidéo", "video")}" loading="lazy"
+      allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+      referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>
+  </div>`;
+}
+
 function renderStrip(project) {
+  const title = loc(project, "title");
+  let viewed = 0;
   const items = project.images
-    .map((file, index) => ({ index, meta: imageMeta(project.slug, file) }))
-    .filter((item) => item.meta);
+    .map((file) => ({ file, video: youtubeId(file), meta: youtubeId(file) ? null : imageMeta(project.slug, file) }))
+    .filter((item) => item.video || item.meta)
+    .map((item, position) => ({ ...item, position, view: item.video ? -1 : viewed++ }));
 
   if (!items.length) {
     const names = project.categories.map((key) => state.categories[key]?.glyph).filter(Boolean);
     return `<div class="strip strip--empty">
-      <div class="strip__placeholder">${names.map((name) => glyph(name)).join("")}<p>Projet en cours — images à venir</p></div>
+      <div class="strip__placeholder">${names.map((name) => glyph(name)).join("")}<p>${t("Projet en cours — images à venir", "Work in progress — images coming soon")}</p></div>
     </div>`;
   }
 
   return `<div class="strip">
     <div class="strip__track">
-      ${items
-        .map(
-          (item) => `<button class="strip__item" type="button" data-index="${item.index}" aria-label="Agrandir l’image ${item.index + 1}"
-            style="aspect-ratio: ${item.meta.w} / ${item.meta.h}; --ratio: ${item.meta.w / item.meta.h}; ${placeholderStyle(item.meta)}">
-            ${imgTag(item.meta, { sizes: "(max-width: 600px) 90vw, 70vw", alt: `${project.title}, image ${item.index + 1}`, eager: item.index < 3 })}
-          </button>`
-        )
-        .join("")}
+      ${items.map((item) => (item.video ? stripVideo(item, title) : stripImage(project, item, title))).join("")}
     </div>
     ${items.length > 1
       ? `<div class="strip__controls">
-          <button class="strip__arrow" data-step="-1" type="button" aria-label="Image précédente">←</button>
-          <ol class="strip__thumbs" aria-label="Photos du projet">
+          <button class="strip__arrow" data-step="-1" type="button" aria-label="${t("Image précédente", "Previous image")}">←</button>
+          <ol class="strip__thumbs" aria-label="${t("Photos du projet", "Project pictures")}">
             ${items
               .map(
-                (item, position) => `<li><button class="strip__thumb" type="button" data-goto="${position}" aria-label="Photo ${position + 1}"${position === 0 ? ' aria-current="true"' : ""}>
-                  <img src="${item.meta.srcset[0].src}" alt="" loading="lazy" decoding="async" draggable="false" />
+                (item) => `<li><button class="strip__thumb${item.video ? " strip__thumb--video" : ""}" type="button" data-goto="${item.position}" aria-label="${item.video ? t("Vidéo", "Video") : "Photo"} ${item.position + 1}"${item.position === 0 ? ' aria-current="true"' : ""}>
+                  <img src="${item.video ? `https://i.ytimg.com/vi/${item.video}/mqdefault.jpg` : item.meta.srcset[0].src}" alt="" loading="lazy" decoding="async" draggable="false" />
                 </button></li>`
               )
               .join("")}
           </ol>
-          <button class="strip__arrow" data-step="1" type="button" aria-label="Image suivante">→</button>
+          <button class="strip__arrow" data-step="1" type="button" aria-label="${t("Image suivante", "Next image")}">→</button>
         </div>`
       : ""}
   </div>`;
@@ -613,7 +723,11 @@ function renderProject(slug) {
   const project = state.projects[index];
   const next = state.projects[(index + 1) % state.projects.length];
   const sticker = stickerOf(project);
-  setTitle(project.title);
+  const title = loc(project, "title");
+  const summary = loc(project, "summary");
+  const body = loc(project, "body");
+  const credits = loc(project, "credits");
+  setTitle(title);
 
   const links = (project.links ?? [])
     .map((link) => `<li><a class="link" href="${escapeHtml(link.url)}" target="_blank" rel="noopener">${escapeHtml(link.label)}</a></li>`)
@@ -625,23 +739,27 @@ function renderProject(slug) {
     <article class="project">
       <section class="project__panel project__panel--media" aria-label="Images">
         ${renderStrip(project)}
+        <div class="project__cues">
+          <button class="project__describe" type="button"><span>description</span><span class="project__describe-arrow" aria-hidden="true">↓</span></button>
+          <a class="project__back" href="#/projets"><span class="nav-word">← ${t("retour", "back")}</span></a>
+        </div>
       </section>
 
       <section class="project__panel project__panel--info">
         <div class="project__text">
-          <h1 class="project__title">${escapeHtml(project.title)}</h1>
-          ${project.summary ? `<p class="project__summary">${escapeHtml(project.summary)}</p>` : ""}
+          <h1 class="project__title">${escapeHtml(title)}</h1>
+          ${summary ? `<p class="project__summary">${escapeHtml(summary)}</p>` : ""}
           ${meta ? `<p class="project__meta">${escapeHtml(meta)}</p>` : ""}
-          ${project.body ? `<div class="project__body">${paragraphs(project.body)}</div>` : ""}
-          ${project.credits ? `<p class="project__credits">${escapeHtml(project.credits)}</p>` : ""}
+          ${body ? `<div class="project__body">${paragraphs(body)}</div>` : ""}
+          ${credits ? `<p class="project__credits">${escapeHtml(credits)}</p>` : ""}
           ${links ? `<ul class="project__links">${links}</ul>` : ""}
         </div>
-        ${sticker ? `<div class="project__sticker${sticker.cutout ? "" : " sticker--photo"}">${stickerImg(sticker, "(max-width: 900px) 60vw, 26vw")}</div>` : ""}
+        ${sticker ? `<div class="project__sticker${sticker.cutout ? "" : " sticker--photo"}" style="--ratio: ${sticker.meta.w / sticker.meta.h}">${stickerImg(sticker, "(max-width: 900px) 60vw, 26vw")}</div>` : ""}
       </section>
 
       <a class="project__panel project__panel--next" href="#/projet/${next.slug}">
-        <span class="next__label">Projet suivant</span>
-        <span class="next__title"><span class="card__title-text">${escapeHtml(next.title)}</span></span>
+        <span class="next__label">${t("Projet suivant", "Next project")}</span>
+        <span class="next__title"><span class="card__title-text">${escapeHtml(loc(next, "title"))}</span></span>
       </a>
     </article>`;
 
@@ -649,8 +767,30 @@ function renderProject(slug) {
   view.querySelector(".project")._project = project;
   strip.mount(view.querySelector(".strip"), project);
   stickyPanels.update();
+  textHeight.observe(view.querySelector(".project__text"));
   const projectSticker = view.querySelector(".project__sticker");
   if (projectSticker) stickers.mount(projectSticker, { inset: [16, 16, 16, 16], r: -6 });
+}
+
+// Le sticker du projet ne dépasse jamais la hauteur du texte à côté (réglé en CSS avec --text-h).
+const textHeight = (() => {
+  const observer = new ResizeObserver(([entry]) => {
+    const text = entry.target;
+    text.closest(".project__panel--info")?.style.setProperty("--text-h", `${text.offsetHeight}px`);
+  });
+  return {
+    observe(text) {
+      observer.disconnect();
+      if (text) observer.observe(text);
+    }
+  };
+})();
+
+// « description » sous le carrousel : fait défiler jusqu'au texte du projet.
+function scrollToDescription() {
+  const media = view.querySelector(".project__panel--media");
+  if (!media) return;
+  window.scrollTo({ top: media.offsetHeight, behavior: reducedMotion.matches ? "auto" : "smooth" });
 }
 
 /* Bandeau d'images horizontal : défilement, glisser à la souris, flèches, vignettes.
@@ -772,7 +912,8 @@ const strip = (() => {
         const item = event.target.closest(".strip__item");
         if (!item) return;
         go(items().indexOf(item));
-        openLightbox(project, Number(item.dataset.index));
+        // Une vidéo se lit sur place ; seules les images s'ouvrent dans la visionneuse.
+        if (item.dataset.shot) openLightbox(project, Number(item.dataset.shot));
       });
     }
   };
@@ -796,69 +937,84 @@ const stickyPanels = (() => {
 
 /* ---------- Infos : présentation et contacts, compétences, parcours ---------- */
 
+// Adresse Instagram à partir d'un pseudo (« ionasticot », « @ionasticot ») ou d'un lien complet.
+function instagramOf(value = "") {
+  const handle = value.trim().replace(/^https?:\/\/(www\.)?instagram\.com\//i, "").replace(/^@/, "").replace(/\/.*$/, "");
+  return handle ? { handle, url: `https://www.instagram.com/${handle}/` } : null;
+}
+
 function contactLinks(site) {
-  const phone = (site.phone ?? "").replace(/s+/g, "");
+  const phone = (site.phone ?? "").replace(/\s+/g, "");
+  const instagram = instagramOf(site.instagram);
   return [
     site.email ? `<a class="nav-word" href="mailto:${escapeHtml(site.email)}">${escapeHtml(site.email)}</a>` : "",
     phone ? `<a class="nav-word" href="tel:+33${escapeHtml(phone.replace(/^0/, ""))}">${escapeHtml(site.phone)}</a>` : "",
+    instagram ? `<a class="nav-word" href="${escapeHtml(instagram.url)}" target="_blank" rel="noopener">@${escapeHtml(instagram.handle)}</a>` : "",
     site.linkedin ? `<a class="nav-word" href="${escapeHtml(site.linkedin)}" target="_blank" rel="noopener">Linkedin</a>` : ""
   ].filter(Boolean);
 }
 
 // Une entrée du parcours : titre, lieu, description, date (seul le titre est obligatoire).
 function cvEntry(item) {
-  const text = [].concat(item.text ?? []);
+  const text = [].concat(loc(item, "text") ?? []);
+  const place = loc(item, "place");
+  const date = loc(item, "date");
   return `<li class="cv-entry">
-    <h3 class="cv-entry__title">${escapeHtml(item.title)}</h3>
-    ${item.place ? `<p class="cv-entry__place">${escapeHtml(item.place)}</p>` : ""}
+    <h3 class="cv-entry__title">${escapeHtml(loc(item, "title"))}</h3>
+    ${place ? `<p class="cv-entry__place">${escapeHtml(place)}</p>` : ""}
     ${text.map((line) => `<p class="cv-entry__text">${escapeHtml(line)}</p>`).join("")}
-    ${item.date ? `<p class="cv-entry__date">${escapeHtml(item.date)}</p>` : ""}
+    ${date ? `<p class="cv-entry__date">${escapeHtml(date)}</p>` : ""}
   </li>`;
 }
 
+// Crédits et mentions, en bas à droite du pied de page, à la place du copyright (page Infos).
+function footerCredits(site) {
+  const credits = (site.credits ?? [])
+    .map((credit) => `<div><dt>${escapeHtml(loc(credit, "label"))}</dt><dd>${escapeHtml(loc(credit, "text"))}</dd></div>`)
+    .join("");
+  const legal = (loc(site, "legal") ?? []).map((line) => `<p>${escapeHtml(line)}</p>`).join("");
+  return `${credits ? `<dl class="credits">${credits}</dl>` : ""}${legal}`;
+}
+
 function renderInfos() {
-  setTitle("Infos");
+  setTitle(t("Infos", "Info"));
   const site = state.site;
   const contacts = contactLinks(site);
 
   view.innerHTML = `
     <article class="infos">
       <section class="infos__intro">
-        <h1 class="page__title">Infos</h1>
-        <div class="page__bio">${site.bio.map((text) => `<p>${escapeHtml(text)}</p>`).join("")}</div>
+        <h1 class="infos__title">${escapeHtml(t("Discutons ensemble !", "Let’s talk!"))}</h1>
         ${contacts.length ? `<div class="contact__links">${contacts.join("")}</div>` : ""}
       </section>
 
-      <section class="infos__skills" aria-label="Compétences">
+      <section class="infos__skills" aria-label="${t("Compétences", "Skills")}">
         ${(site.skills ?? [])
           .map(
             (group) => `<section class="skill-group">
-              <h2 class="skill-group__title">${glyph(group.glyph ?? "fleuron4")}<span>${escapeHtml(group.title)}</span></h2>
-              <ul class="skill-group__list">${group.items.map((item) => `<li>${escapeHtml(item)}</li>`).join("")}</ul>
+              <h2 class="skill-group__title">${glyph(group.glyph ?? "fleuron4")}<span>${escapeHtml(loc(group, "title"))}</span></h2>
+              <ul class="skill-group__list">${(loc(group, "items") ?? []).map((item) => `<li>${escapeHtml(item)}</li>`).join("")}</ul>
             </section>`
           )
           .join("")}
       </section>
 
-      <section class="infos__cv" aria-label="Parcours">
+      <section class="infos__cv" aria-label="${t("Parcours", "Background")}">
         ${(site.cv ?? [])
           .map(
             (column) => `<section class="cv-column">
-              <h2 class="page__section-title">${escapeHtml(column.title)}</h2>
+              <h2 class="page__section-title">${escapeHtml(loc(column, "title"))}</h2>
               <ul class="cv-column__list">${column.items.map(cvEntry).join("")}</ul>
             </section>`
           )
           .join("")}
       </section>
-
-      <footer class="infos__credits">
-        <button class="credits-toggle" type="button" aria-expanded="false" aria-controls="credits"><span class="nav-word">Crédits</span></button>
-        <dl class="credits" id="credits" hidden>
-          ${(site.credits ?? []).map((credit) => `<dt>${escapeHtml(credit.label)}</dt><dd>${escapeHtml(credit.text)}</dd>`).join("")}
-        </dl>
-      </footer>
     </article>`;
+
+  footerCreditsSlot.innerHTML = footerCredits(site);
 }
+
+const footerCreditsSlot = document.querySelector(".site-footer__credits");
 
 /* ---------- Routeur ---------- */
 
@@ -879,6 +1035,12 @@ function parseRoute() {
   return { name: "home" };
 }
 
+function renderRoute(route) {
+  if (route.name === "project") renderProject(route.slug);
+  else routes[route.name]();
+  footerCreditsSlot.hidden = route.name !== "infos";
+}
+
 function render() {
   const previous = state.route;
   const route = parseRoute();
@@ -886,8 +1048,7 @@ function render() {
 
   // Accueil et « Projets » sont la même page : on ne la reconstruit pas, on fait juste défiler.
   const samePage = ["home", "projects"].includes(route.name) && ["home", "projects"].includes(previous?.name);
-  if (route.name === "project") renderProject(route.slug);
-  else if (!samePage) routes[route.name]();
+  if (!samePage) renderRoute(route);
 
   document.body.dataset.view = route.name;
   document.querySelectorAll("[data-route]").forEach((link) => {
@@ -928,7 +1089,7 @@ function render() {
 
 /* ---------- Visionneuse ---------- */
 
-const lightboxState = { project: null, index: 0 };
+const lightboxState = { project: null, files: [], index: 0 };
 const lightboxImage = lightbox.querySelector(".lightbox__image");
 const lightboxCaption = lightbox.querySelector(".lightbox__caption");
 const lightboxPrev = lightbox.querySelector(".lightbox__nav--prev");
@@ -937,33 +1098,35 @@ lightboxPrev.innerHTML = glyph("chenille");
 lightboxNext.innerHTML = glyph("chenille");
 
 function showLightboxImage(index) {
-  const { project } = lightboxState;
-  const total = project.images.length;
+  const { project, files } = lightboxState;
+  const total = files.length;
   lightboxState.index = Math.max(0, Math.min(total - 1, index));
-  const meta = imageMeta(project.slug, project.images[lightboxState.index]);
+  const meta = imageMeta(project.slug, files[lightboxState.index]);
   if (!meta) return;
+  const title = loc(project, "title");
 
   lightboxImage.classList.add("is-switching");
   const largest = meta.srcset.at(-1).src;
   const preload = new Image();
   preload.onload = preload.onerror = () => {
     lightboxImage.src = largest;
-    lightboxImage.alt = `${project.title}, image ${lightboxState.index + 1}`;
+    lightboxImage.alt = `${title}, image ${lightboxState.index + 1}`;
     lightboxImage.classList.remove("is-switching");
   };
   preload.src = largest;
 
-  lightboxCaption.textContent = `${project.title} — ${lightboxState.index + 1} / ${total}`;
+  lightboxCaption.textContent = `${title} — ${lightboxState.index + 1} / ${total}`;
   lightboxPrev.disabled = lightboxState.index === 0;
   lightboxNext.disabled = lightboxState.index === total - 1;
 
   // Précharge la suivante pour une navigation fluide.
-  const following = imageMeta(project.slug, project.images[lightboxState.index + 1] ?? "");
+  const following = imageMeta(project.slug, files[lightboxState.index + 1] ?? "");
   if (following) new Image().src = following.srcset.at(-1).src;
 }
 
 function openLightbox(project, index) {
   lightboxState.project = project;
+  lightboxState.files = viewableImages(project);
   lightboxImage.removeAttribute("src");
   showLightboxImage(index);
   lightbox.showModal();
@@ -1195,7 +1358,7 @@ const sowing = (() => {
       x,
       y,
       name,
-      size: 14 + Math.random() * 12,
+      size: 19 + Math.random() * 14,
       w: shape.w,
       h: shape.h,
       rotation: (Math.random() - 0.5) * 0.9,
@@ -1299,15 +1462,16 @@ document.addEventListener("click", (event) => {
     return;
   }
 
-  const creditsToggle = event.target.closest(".credits-toggle");
-  if (creditsToggle) {
-    const credits = view.querySelector(".credits");
-    const open = credits.hidden;
-    credits.hidden = !open;
-    creditsToggle.setAttribute("aria-expanded", String(open));
+  const langButton = event.target.closest("[data-lang]");
+  if (langButton) {
+    setLanguage(langButton.dataset.lang);
     return;
   }
 
+  if (event.target.closest(".project__describe")) {
+    scrollToDescription();
+    return;
+  }
 
   if (event.target.closest(".skip-link")) {
     event.preventDefault();
@@ -1319,6 +1483,7 @@ window.addEventListener("hashchange", render);
 window.addEventListener("scroll", updateScrolled, { passive: true });
 
 document.querySelector("[data-year]").textContent = new Date().getFullYear();
+applyLanguage();
 
 /* ---------- Démarrage ---------- */
 
@@ -1338,5 +1503,5 @@ try {
   render();
 } catch (error) {
   console.error(error);
-  view.innerHTML = `<p style="padding: 2rem">Le contenu n’a pas pu être chargé.</p>`;
+  view.innerHTML = `<p style="padding: 2rem">${t("Le contenu n’a pas pu être chargé.", "The content could not be loaded.")}</p>`;
 }

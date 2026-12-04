@@ -228,6 +228,26 @@ button:focus-visible > .nav-word {
   gap: 0.2rem clamp(0.9rem, 2.6vw, 2.25rem);
 }
 
+/* Choix de la langue, en haut à droite : « fr / en » */
+.lang {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.2em;
+}
+
+.lang__option {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.lang__sep {
+  color: var(--ink-soft);
+}
+
 /* Faute de place, le nom se réduit à ses initiales (réglé en JS) */
 .site-header__short,
 .site-header.is-compact .site-header__full {
@@ -395,19 +415,24 @@ body[data-view="infos"] {
   z-index: 200;
   display: grid;
   place-items: center;
-  width: 3.2rem;
-  height: 3.2rem;
-  color: var(--ink);
-  font-size: 2rem;
+  width: 5rem;
+  height: 5rem;
+  color: var(--accent);
+  font-size: clamp(3rem, 2.4rem + 2vw, 4.2rem);
   line-height: 1;
   text-decoration: none;
   transform: translateX(-50%);
-  animation: nudge 2.4s ease-in-out infinite;
+  animation: nudge 1.3s cubic-bezier(0.45, 0, 0.55, 1) infinite;
 }
 
+/* Rebond continu vers le bas : la flèche invite à faire défiler */
 @keyframes nudge {
+  0%,
+  100% {
+    transform: translate(-50%, -6px);
+  }
   50% {
-    transform: translate(-50%, 6px);
+    transform: translate(-50%, 12px);
   }
 }
 
@@ -534,8 +559,7 @@ body[data-view="infos"] {
   pointer-events: none;
 }
 
-.filter,
-.credits-toggle {
+.filter {
   padding: 0;
   border: 0;
   background: none;
@@ -596,6 +620,13 @@ body[data-view="infos"] {
 
 .card__image img.is-loaded {
   opacity: 1;
+}
+
+/* Miniature recadrée dans le CMS : l'image est agrandie et décalée (taille et position en ligne) */
+.card__image img.card__img--crop {
+  position: absolute;
+  max-width: none;
+  object-fit: fill;
 }
 
 .card__image--text {
@@ -714,11 +745,67 @@ body[data-view="infos"] {
   justify-content: center;
   height: calc(100svh - var(--header-h));
   min-height: 22rem;
-  padding: 0.5rem 0 1rem;
+  padding: 0.5rem 0 0.6rem;
+}
+
+/* Sous le carrousel : « description » qui sautille au centre, « retour » en bas à droite */
+.project__cues {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: end;
+  padding: 0.2rem var(--gutter) 0;
+}
+
+.project__describe {
+  grid-column: 2;
+  display: grid;
+  justify-items: center;
+  padding: 0 0.5rem;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  line-height: 1.05;
+  cursor: pointer;
+  animation: hop 1.8s var(--ease) infinite;
+  transition: color 300ms;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.project__describe:hover {
+  color: var(--accent);
+}
+
+.project__describe-arrow {
+  font-size: 1.2em;
+}
+
+@keyframes hop {
+  0%,
+  45%,
+  100% {
+    transform: translateY(0);
+  }
+  15% {
+    transform: translateY(-8px);
+  }
+  30% {
+    transform: translateY(0);
+  }
+  38% {
+    transform: translateY(-3px);
+  }
+}
+
+.project__back {
+  grid-column: 3;
+  justify-self: end;
+  font-size: clamp(1.1rem, 1rem + 0.4vw, 1.35rem);
+  text-decoration: none;
 }
 
 .strip {
-  --strip-h: calc(100svh - var(--header-h) - 5.6rem);
+  --strip-h: calc(100svh - var(--header-h) - 8.4rem);
   position: relative;
 }
 
@@ -781,6 +868,33 @@ body[data-view="infos"] {
 
 .strip__item img.is-loaded {
   opacity: 1;
+}
+
+/* PNG et GIF : fond blanc, sans aperçu flou (il assombrit les zones transparentes) */
+.strip__item--plain {
+  background-color: var(--paper);
+}
+
+.strip__item--plain::before {
+  display: none;
+}
+
+/* Vidéo YouTube : se lit sur place, sans ouvrir la visionneuse */
+.strip__item--video {
+  background-color: var(--paper);
+  cursor: default;
+}
+
+.strip__item--video::before {
+  display: none;
+}
+
+.strip__item--video iframe {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
 }
 
 /* Cadre prune autour de la dernière image choisie (vignette, flèche ou clic) */
@@ -875,12 +989,29 @@ body[data-view="infos"] {
   outline-color: var(--accent);
 }
 
+/* Vignette d'une vidéo : petit triangle de lecture */
+.strip__thumb--video {
+  position: relative;
+}
+
+.strip__thumb--video::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  border-width: 0.4rem 0 0.4rem 0.65rem;
+  border-style: solid;
+  border-color: transparent transparent transparent #fff;
+  filter: drop-shadow(0 0 2px rgb(0 0 0 / 60%));
+  transform: translate(-35%, -50%);
+}
+
 .strip--empty .strip__placeholder {
   display: grid;
   place-items: center;
   align-content: center;
   gap: 1.5rem;
-  height: calc(100svh - var(--header-h) - 2rem);
+  height: calc(100svh - var(--header-h) - 4.8rem);
   margin: 0 var(--gutter);
   border: 1px dashed var(--line);
   border-radius: var(--radius);
@@ -966,9 +1097,10 @@ body[data-view="infos"] {
 }
 
 /* Le sticker du projet s'attrape et se déplace comme sur le mur, sans quitter son volet */
+/* Jamais plus haut que le texte de gauche (--text-h, mesuré en JS), rotation comprise. */
 .project__sticker {
   justify-self: center;
-  width: min(100%, 26rem);
+  width: min(100%, 26rem, calc(var(--text-h, 100svh) * var(--ratio, 1) * 0.9));
   cursor: grab;
   touch-action: pan-y;
   user-select: none;
@@ -1037,21 +1169,6 @@ body[data-view="infos"] {
 
 /* ---------- Infos : titres et textes ---------- */
 
-.page__title {
-  margin: 0;
-  color: var(--ink);
-  font-family: var(--font-display);
-  font-size: clamp(2.6rem, 7vw, 5.5rem);
-  font-weight: 500;
-  line-height: 0.95;
-}
-
-.page__bio p {
-  margin: 0 0 1em;
-  font-size: clamp(1.15rem, 1rem + 0.7vw, 1.55rem);
-  line-height: 1.4;
-}
-
 .page__section-title {
   margin: 0 0 1rem;
   color: var(--ink-soft);
@@ -1073,36 +1190,6 @@ body[data-view="infos"] {
   overflow-wrap: anywhere;
 }
 
-.credits-toggle {
-  justify-self: start;
-  margin-top: 1rem;
-  font-family: var(--font-display);
-  font-size: 1.4rem;
-}
-
-.credits {
-  display: grid;
-  grid-template-columns: max-content 1fr;
-  gap: 0.6rem 1.5rem;
-  max-width: 46rem;
-  margin: 0;
-  font-size: 0.95rem;
-}
-
-.credits[hidden] {
-  display: none;
-}
-
-.credits dt {
-  color: var(--ink-soft);
-  font-family: var(--font-mono);
-  font-size: 0.92rem;
-  line-height: 2;
-}
-
-.credits dd {
-  margin: 0;
-}
 
 /* ---------- Pied de page et chenille ---------- */
 
@@ -1110,6 +1197,7 @@ body[data-view="infos"] {
   position: relative;
   z-index: 1;
   display: flex;
+  flex-direction: column;
   align-items: flex-end;
   justify-content: flex-end;
   min-height: 4.5rem;
@@ -1118,6 +1206,54 @@ body[data-view="infos"] {
   color: var(--ink-soft);
   font-family: var(--font-mono);
   font-size: 0.92rem;
+}
+
+/* Page Infos : crédits et mentions en bas à droite, à la place du copyright */
+.site-footer__credits {
+  display: grid;
+  justify-items: end;
+  gap: 0.3rem;
+  max-width: 36rem;
+  text-align: right;
+  line-height: 1.4;
+}
+
+.site-footer__credits[hidden],
+[data-view="infos"] .site-footer__copy {
+  display: none;
+}
+
+.site-footer__credits p {
+  margin: 0;
+}
+
+.credits {
+  display: grid;
+  justify-items: end;
+  gap: 0.3rem;
+  margin: 0 0 0.4rem;
+}
+
+.credits div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0 0.6rem;
+}
+
+.credits dd {
+  margin: 0;
+  color: var(--ink);
+}
+
+/* La chenille passe au-dessus des crédits */
+[data-view="infos"] .site-footer {
+  padding-top: 3.2rem;
+}
+
+[data-view="infos"] .crawler {
+  top: 0.7rem;
+  bottom: auto;
 }
 
 .crawler {
@@ -1284,6 +1420,8 @@ body[data-view="infos"] {
    puis fondu vers le blanc du parcours. */
 .infos {
   --fade: clamp(5rem, 14vw, 10rem);
+  /* Part du dégradé prune toujours visible en bas de l'écran, sans défiler */
+  --peek: calc(var(--fade) + clamp(1.5rem, 6svh, 4rem));
   --plum: rgb(153 0 102);
   display: flex;
   flex: 1;
@@ -1297,19 +1435,30 @@ body[data-view="infos"] {
   padding-top: 0;
 }
 
+/* Hauteur de l'écran moins la part de prune : titre et contacts s'y logent (tailles bornées par la hauteur). */
 .infos__intro {
-  display: grid;
-  gap: clamp(1.5rem, 3vw, 2.5rem);
-  max-width: 62rem;
-  padding: clamp(2rem, 5vw, 4rem) var(--gutter) var(--fade);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: min(clamp(1.2rem, 3vw, 2.5rem), 4svh);
+  height: calc(100svh - var(--header-h) - var(--peek));
+  min-height: 0;
+  padding: min(clamp(1.5rem, 4vw, 3rem), 4svh) var(--gutter);
 }
 
-.infos__intro .page__bio p:last-child {
-  margin-bottom: 0;
+/* Même taille que le titre d'un projet */
+.infos__title {
+  margin: 0;
+  color: var(--ink);
+  font-family: var(--font-display);
+  font-size: min(clamp(2.2rem, 1.6rem + 2.4vw, 3.8rem), 10svh);
+  font-weight: 500;
+  line-height: 1.05;
 }
 
 .infos__intro .contact__links {
-  font-size: clamp(1.5rem, 1.1rem + 2vw, 2.6rem);
+  gap: min(0.5rem, 1svh);
+  font-size: min(clamp(1.5rem, 1.1rem + 2vw, 2.6rem), 6.5svh);
 }
 
 .infos__skills {
@@ -1412,13 +1561,8 @@ body[data-view="infos"] {
   gap: 0.7rem;
 }
 
-.infos__credits {
+.infos__cv {
   flex: 1;
-  display: grid;
-  align-content: start;
-  gap: 1rem;
-  padding: 0 var(--gutter) 5rem;
-  background: var(--paper);
 }
 
 @media (max-width: 900px) {
