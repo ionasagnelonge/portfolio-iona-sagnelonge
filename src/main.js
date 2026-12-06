@@ -230,7 +230,7 @@ function renderHome() {
           </a>`
         )
         .join("")}
-      <a class="wall__more" href="#/projets" aria-label="${t("Voir les projets", "See the projects")}">↓</a>
+      <button class="wall__more" type="button" aria-label="${t("Voir les projets", "See the projects")}">↓</button>
     </section>
     ${editoSection()}
     ${projectsSection()}`;
@@ -239,6 +239,14 @@ function renderHome() {
   wall.mount(view.querySelector(".wall"));
   applyFilter();
   stickyPanels.update();
+}
+
+// Onglet « Projets » : la grille seule. On ne peut pas remonter vers le mur de stickers de l'accueil.
+function renderProjects() {
+  setTitle(t("Projets", "Projects"));
+  view.innerHTML = `<h1 class="visually-hidden">${t("Projets", "Projects")}</h1>${projectsSection()}`;
+  revealImages(view);
+  applyFilter();
 }
 
 // Édito : un volet blanc qui glisse sur le mur de stickers, avant les projets.
@@ -513,7 +521,7 @@ const wall = (() => {
       .sort(() => Math.random() - 0.5)
       .slice(0, count);
     const cell = Math.min(cellW, cellH);
-    const side = cell * (narrow ? 1.05 : 1.12);
+    const side = cell * (narrow ? 0.88 : 0.9);
 
     items.forEach((sticker, index) => {
       const ratio = Number(sticker.style.getPropertyValue("--ratio")) || 1;
@@ -523,7 +531,7 @@ const wall = (() => {
       // Surface d'un carré de côté `side` ; un sticker très allongé est un peu raccourci.
       let w = side * Math.sqrt(ratio);
       let h = side / Math.sqrt(ratio);
-      const longest = cell * 1.45;
+      const longest = cell * 1.25;
       if (Math.max(w, h) > longest) {
         const fit = longest / Math.max(w, h);
         w *= fit;
@@ -740,8 +748,8 @@ function renderProject(slug) {
       <section class="project__panel project__panel--media" aria-label="Images">
         ${renderStrip(project)}
         <div class="project__cues">
-          <button class="project__describe" type="button"><span>description</span><span class="project__describe-arrow" aria-hidden="true">↓</span></button>
-          <a class="project__back" href="#/projets"><span class="nav-word">← ${t("retour", "back")}</span></a>
+          <a class="project__back" href="#/projets"><span class="nav-word">${t("retour", "back")}</span></a>
+          <button class="project__describe" type="button">description <span class="project__describe-arrow" aria-hidden="true">↓</span></button>
         </div>
       </section>
 
@@ -967,7 +975,7 @@ function cvEntry(item) {
   </li>`;
 }
 
-// Crédits et mentions, en bas à droite du pied de page, à la place du copyright (page Infos).
+// Crédits et mentions, en bas à droite du pied de page (page Infos) : affichés au clic sur « Crédits ».
 function footerCredits(site) {
   const credits = (site.credits ?? [])
     .map((credit) => `<div><dt>${escapeHtml(loc(credit, "label"))}</dt><dd>${escapeHtml(loc(credit, "text"))}</dd></div>`)
@@ -1015,12 +1023,13 @@ function renderInfos() {
 }
 
 const footerCreditsSlot = document.querySelector(".site-footer__credits");
+const creditsToggle = document.querySelector(".credits-toggle");
 
 /* ---------- Routeur ---------- */
 
 const routes = {
   home: renderHome,
-  projects: renderHome,
+  projects: renderProjects,
   infos: renderInfos
 };
 
@@ -1038,7 +1047,9 @@ function parseRoute() {
 function renderRoute(route) {
   if (route.name === "project") renderProject(route.slug);
   else routes[route.name]();
-  footerCreditsSlot.hidden = route.name !== "infos";
+  footerCreditsSlot.hidden = true;
+  creditsToggle.hidden = route.name !== "infos";
+  creditsToggle.setAttribute("aria-expanded", "false");
 }
 
 function render() {
@@ -1046,9 +1057,7 @@ function render() {
   const route = parseRoute();
   state.route = route;
 
-  // Accueil et « Projets » sont la même page : on ne la reconstruit pas, on fait juste défiler.
-  const samePage = ["home", "projects"].includes(route.name) && ["home", "projects"].includes(previous?.name);
-  if (!samePage) renderRoute(route);
+  renderRoute(route);
 
   document.body.dataset.view = route.name;
   document.querySelectorAll("[data-route]").forEach((link) => {
@@ -1058,7 +1067,7 @@ function render() {
   });
 
   // Les fruits suivent la souris au-dessus du mur de stickers et de la présentation d'Infos.
-  if (["home", "projects"].includes(route.name)) sowing.setEnabled(true, ".wall");
+  if (route.name === "home") sowing.setEnabled(true, ".wall");
   else sowing.setEnabled(route.name === "infos", ".infos__intro");
 
   // Retour depuis un projet : on revient sur sa carte dans la grille.
@@ -1066,15 +1075,8 @@ function render() {
     ? view.querySelector(`.card[href="#/projet/${CSS.escape(previous.slug)}"]`)
     : null;
   if (card) card.scrollIntoView({ block: "center" });
-  else if (route.name === "projects") requestAnimationFrame(() => scrollToProjects(samePage ? "smooth" : "auto"));
-  else if (route.name === "home" && samePage) window.scrollTo({ top: 0, behavior: reducedMotion.matches ? "auto" : "smooth" });
   else window.scrollTo(0, 0);
   requestAnimationFrame(updateScrolled);
-
-  if (samePage) {
-    scrollbar.update();
-    return;
-  }
 
   if (previous && !reducedMotion.matches) {
     view.classList.remove("is-entering");
@@ -1443,8 +1445,23 @@ document.addEventListener("click", (event) => {
   const navLink = event.target.closest(".site-header [data-route]");
   if (navLink && navLink.getAttribute("href") === (location.hash || "#/")) {
     event.preventDefault();
-    if (navLink.dataset.route === "projects") scrollToProjects();
-    else window.scrollTo({ top: 0, behavior: reducedMotion.matches ? "auto" : "smooth" });
+    window.scrollTo({ top: 0, behavior: reducedMotion.matches ? "auto" : "smooth" });
+    return;
+  }
+
+  // Flèche du mur de stickers : fait défiler l'accueil jusqu'aux projets.
+  if (event.target.closest(".wall__more")) {
+    scrollToProjects();
+    return;
+  }
+
+  const creditsToggle = event.target.closest(".credits-toggle");
+  if (creditsToggle) {
+    const open = footerCreditsSlot.hidden;
+    footerCreditsSlot.hidden = !open;
+    creditsToggle.setAttribute("aria-expanded", String(open));
+    // La page s'allonge : on reste en bas, crédits et bouton visibles.
+    if (open) window.scrollTo({ top: document.documentElement.scrollHeight, behavior: reducedMotion.matches ? "auto" : "smooth" });
     return;
   }
 

@@ -324,7 +324,6 @@ button:focus-visible > .nav-word {
 
 /* Fond gris très léger sous le mur de stickers (le semis de fruits blancs s'y dessine) */
 body[data-view="home"],
-body[data-view="projects"],
 body[data-view="infos"] {
   background: var(--wall-bg);
 }
@@ -417,7 +416,12 @@ body[data-view="infos"] {
   place-items: center;
   width: 5rem;
   height: 5rem;
+  padding: 0;
+  border: 0;
+  background: none;
   color: var(--accent);
+  font-family: inherit;
+  cursor: pointer;
   font-size: clamp(3rem, 2.4rem + 2vw, 4.2rem);
   line-height: 1;
   text-decoration: none;
@@ -758,14 +762,13 @@ body[data-view="infos"] {
 
 .project__describe {
   grid-column: 2;
-  display: grid;
-  justify-items: center;
   padding: 0 0.5rem;
   border: 0;
   background: none;
   color: var(--ink);
   font: inherit;
-  line-height: 1.05;
+  line-height: 1.4;
+  white-space: nowrap;
   cursor: pointer;
   animation: hop 1.8s var(--ease) infinite;
   transition: color 300ms;
@@ -777,7 +780,7 @@ body[data-view="infos"] {
 }
 
 .project__describe-arrow {
-  font-size: 1.2em;
+  margin-left: 0.15em;
 }
 
 @keyframes hop {
@@ -798,8 +801,9 @@ body[data-view="infos"] {
 }
 
 .project__back {
-  grid-column: 3;
-  justify-self: end;
+  grid-column: 1;
+  grid-row: 1;
+  justify-self: start;
   font-size: clamp(1.1rem, 1rem + 0.4vw, 1.35rem);
   text-decoration: none;
 }
@@ -1219,8 +1223,25 @@ body[data-view="infos"] {
 }
 
 .site-footer__credits[hidden],
-[data-view="infos"] .site-footer__copy {
+.credits-toggle[hidden] {
   display: none;
+}
+
+/* « Crédits » : un mot-bouton au-dessus du copyright, qui déplie les crédits */
+.credits-toggle {
+  margin-bottom: 0.2rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 1.15rem;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.site-footer__credits {
+  order: -1;
+  margin-bottom: 0.6rem;
 }
 
 .site-footer__credits p {
@@ -1457,8 +1478,8 @@ body[data-view="infos"] {
 }
 
 .infos__intro .contact__links {
-  gap: min(0.5rem, 1svh);
-  font-size: min(clamp(1.5rem, 1.1rem + 2vw, 2.6rem), 6.5svh);
+  gap: min(0.35rem, 1svh);
+  font-size: min(clamp(1.2rem, 1.05rem + 0.8vw, 1.7rem), 5svh);
 }
 
 .infos__skills {
